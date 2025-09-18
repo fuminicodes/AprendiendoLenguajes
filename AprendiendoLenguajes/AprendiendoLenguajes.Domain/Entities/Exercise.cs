@@ -1,3 +1,5 @@
+using AprendiendoLenguajes.Domain.Enums;
+
 namespace AprendiendoLenguajes.Domain.Entities;
 
 public class Exercise

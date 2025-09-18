@@ -10,11 +10,8 @@ namespace AprendiendoLenguajes.Application.EventHandlers;
 /// </summary>
 public class UserCreatedEventHandler : INotificationHandler<UserCreatedEvent>
 {
-    private readonly ILogger<UserCreatedEventHandler> _logger;
-
-    public UserCreatedEventHandler(ILogger<UserCreatedEventHandler> logger)
+    public UserCreatedEventHandler()
     {
-        _logger = logger;
     }
 
     /// <summary>
@@ -24,12 +21,6 @@ public class UserCreatedEventHandler : INotificationHandler<UserCreatedEvent>
     /// <param name="cancellationToken">Token de cancelación</param>
     public async Task Handle(UserCreatedEvent notification, CancellationToken cancellationToken)
     {
-        _logger.LogInformation(
-            "Nuevo usuario creado: {UserId} - {Email} - {FirstName} {LastName}",
-            notification.UserId,
-            notification.Email,
-            notification.FirstName,
-            notification.LastName);
 
         // Aquí puedes agregar lógica adicional como:
         // - Enviar email de bienvenida
