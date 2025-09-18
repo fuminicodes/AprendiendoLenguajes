@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "AprendiendoLenguajes.Functions": {
+      "commandName": "Project",
+      "commandLineArgs": "--port 7027"
+    },
+    "Container (Dockerfile)": {
+      "commandName": "Docker",
+      "launchUrl": "{Scheme}://{ServiceHost}:{ServicePort}",
+      "containerRunArguments": "--init",
+      "httpPort": 31698,
+      "useSSL": false
+    }
+  }
+}
