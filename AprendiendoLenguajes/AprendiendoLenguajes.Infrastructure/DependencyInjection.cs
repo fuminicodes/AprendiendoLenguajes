@@ -22,18 +22,23 @@ public static class DependencyInjection
             throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
         }
 
-        // DbContext
+        // DbContext (para operaciones de escritura)
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));
 
-        // Unit of Work
+        // Unit of Work (para operaciones de escritura)
         services.AddScoped<IUnitOfWork>(provider => 
             provider.GetRequiredService<ApplicationDbContext>());
 
-        // Repositorios
+        // Repositorios de escritura (CQRS Command side)
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
+
+        // Repositorios de lectura con Dapper (CQRS Query side)
+        services.AddScoped<IUserReadRepository, UserReadRepository>();
+        services.AddScoped<ICourseReadRepository, CourseReadRepository>();
+        services.AddScoped<IUserProgressReadRepository, UserProgressReadRepository>();
 
         return services;
     }

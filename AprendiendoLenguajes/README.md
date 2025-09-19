@@ -8,13 +8,13 @@ AprendiendoLenguajes es una plataforma moderna de aprendizaje de idiomas que uti
 
 ## ??? Arquitectura del Proyecto
 
-El proyecto sigue una arquitectura de Clean Architecture con Domain-Driven Design (DDD):
+El proyecto sigue una arquitectura de Clean Architecture con Domain-Driven Design (DDD) y patrón CQRS:
 
 ```
 AprendiendoLenguajes/
 ??? AprendiendoLenguajes.Domain/          # Entidades del dominio y lógica de negocio
-??? AprendiendoLenguajes.Application/     # Casos de uso y servicios de aplicación
-??? AprendiendoLenguajes.Infrastructure/  # Implementaciones de infraestructura (EF Core, PostgreSQL)
+??? AprendiendoLenguajes.Application/     # Casos de uso, Commands, Queries y DTOs
+??? AprendiendoLenguajes.Infrastructure/  # Implementaciones de infraestructura (EF Core, Dapper, PostgreSQL)
 ??? AprendiendoLenguajes.Functions/       # Azure Functions (API)
 ```
 
@@ -25,10 +25,13 @@ AprendiendoLenguajes/
 - **PostgreSQL**: Base de datos principal
 - **Azure App Service**: Frontend
 - **Azure Cognitive Services**: Reconocimiento de voz
-- **Entity Framework Core**: ORM con proveedor Npgsql para PostgreSQL
+- **Entity Framework Core**: ORM para operaciones de escritura (Commands)
+- **Dapper**: Micro-ORM para operaciones de lectura optimizadas (Queries)
+- **Npgsql**: Proveedor PostgreSQL para .NET
 - **MediatR**: Patrón Mediator para CQRS y eventos de dominio
 - **Clean Architecture**: Patrón arquitectural
 - **Domain-Driven Design (DDD)**: Enfoque de diseño
+- **CQRS**: Separación de comandos y consultas
 
 ## ?? Características Principales
 
@@ -39,8 +42,9 @@ AprendiendoLenguajes/
 - **Ejercicios Interactivos**: Diferentes tipos de ejercicios (pronunciación, escucha, lectura)
 - **Puntuación y Feedback**: Sistema de evaluación automática
 - **Eventos de Dominio**: Arquitectura basada en eventos para mayor flexibilidad
+- **CQRS con Dapper**: Consultas optimizadas para mejor rendimiento
 
-## ?? Modelo de Datos
+## ??? Modelo de Datos
 
 ### Entidades Principales
 
@@ -60,6 +64,42 @@ AprendiendoLenguajes/
 - **Reading** (3): Ejercicios de lectura
 - **Conversation** (4): Ejercicios de conversación
 - **Vocabulary** (5): Ejercicios de vocabulario
+
+## ?? Arquitectura CQRS
+
+La aplicación implementa el patrón CQRS (Command Query Responsibility Segregation) para optimizar el rendimiento:
+
+### Commands (Escritura)
+- **Entity Framework Core**: Para operaciones de escritura, actualizaciones y transacciones
+- **Repository Pattern**: Abstracción para comandos de escritura
+- **Unit of Work**: Gestión de transacciones complejas
+
+### Queries (Lectura)
+- **Dapper**: Micro-ORM para consultas SQL optimizadas
+- **Read Repositories**: Repositorios específicos para operaciones de lectura
+- **DTOs**: Objetos de transferencia de datos para consultas complejas
+
+### Beneficios de CQRS
+
+- **Rendimiento**: Consultas SQL optimizadas con Dapper
+- **Escalabilidad**: Separación de responsabilidades de lectura y escritura
+- **Flexibilidad**: Diferentes modelos para comandos y consultas
+- **Mantenibilidad**: Código más limpio y especializado
+
+### Estructura de Repositorios
+
+```csharp
+// Comandos (Escritura) - Entity Framework
+IRepository<T>              -> Repository<T>
+IUserRepository            -> UserRepository
+ICourseRepository          -> CourseRepository
+
+// Consultas (Lectura) - Dapper
+IReadRepository<T>         -> ReadRepository<T>
+IUserReadRepository        -> UserReadRepository
+ICourseReadRepository      -> CourseReadRepository
+IUserProgressReadRepository -> UserProgressReadRepository
+```
 
 ## ?? Configuración del Entorno de Desarrollo
 
@@ -135,7 +175,13 @@ El proyecto incluye configuraciones específicas para cada entidad usando `IEntit
 - Conversión automática de enums
 - Precisión decimal para puntuaciones
 
-## ??? Servicios de Azure
+### Optimizaciones con Dapper
+- **Consultas SQL raw**: Optimizadas específicamente para PostgreSQL
+- **DTOs especializados**: Para consultas que combinan múltiples tablas
+- **Conexiones directas**: Sin overhead de ORM para operaciones de lectura
+- **Proyecciones optimizadas**: Solo los campos necesarios en cada consulta
+
+## ?? Servicios de Azure
 
 ### Azure Functions
 - **API RESTful**: Endpoints para la aplicación
@@ -174,22 +220,26 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - Configuración segura de Azure
 - Protección de datos personales según GDPR
 
-## ??? Patrones de Diseño Implementados
+## ?? Patrones de Diseño Implementados
 
 - **Clean Architecture**: Separación clara de responsabilidades
 - **Domain-Driven Design**: Modelado del dominio rico
-- **CQRS**: Separación de comandos y consultas
+- **CQRS**: Separación de comandos y consultas con EF Core y Dapper
 - **Event Sourcing**: Eventos de dominio para auditoría
-- **Repository Pattern**: Abstracción de acceso a datos
-- **Unit of Work**: Gestión de transacciones
+- **Repository Pattern**: Abstracciones separadas para lectura y escritura
+- **Unit of Work**: Gestión de transacciones para comandos
+- **Mediator Pattern**: MediatR para desacoplar requests/handlers
 
-## ?? Roadmap
+## ??? Roadmap
 
 ### Fase 1 (MVP) ?
 - [x] Modelo de datos completo
 - [x] Configuraciones de Entity Framework
 - [x] Arquitectura base con Clean Architecture
 - [x] Eventos de dominio
+- [x] Implementación CQRS con Entity Framework y Dapper
+- [x] Repositorios de lectura optimizados
+- [x] DTOs para consultas complejas
 - [ ] API de usuarios y autenticación
 - [ ] CRUD de cursos y lecciones
 - [ ] Integración básica con Speech Services
@@ -200,6 +250,8 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - [ ] Dashboard de progreso personalizado
 - [ ] Frontend responsive con React/Angular
 - [ ] Sistema de notificaciones
+- [ ] Caché distribuido para consultas frecuentes
+- [ ] Monitoreo de performance de consultas
 
 ### Fase 3 ??
 - [ ] Gamificación y badges
@@ -207,13 +259,16 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - [ ] Análisis avanzado con ML
 - [ ] Mobile app (React Native/MAUI)
 - [ ] Integración con servicios externos
+- [ ] Read replicas para optimización de consultas
+- [ ] Event Store para análisis histórico
 
 ## ?? Testing
 
 El proyecto incluirá:
-- **Unit Tests**: Para lógica de dominio
-- **Integration Tests**: Para infraestructura y base de datos
+- **Unit Tests**: Para lógica de dominio y handlers
+- **Integration Tests**: Para infraestructura, Entity Framework y Dapper
 - **API Tests**: Para endpoints de Azure Functions
+- **Performance Tests**: Para consultas Dapper y commands EF Core
 - **End-to-End Tests**: Para flujos completos de usuario
 
 ## ?? Contribución
@@ -229,6 +284,22 @@ El proyecto incluirá:
 - Implementar tests unitarios para nueva funcionalidad
 - Documentar APIs con comentarios XML
 - Usar Entity Framework Core migrations para cambios de esquema
+- Optimizar consultas SQL en repositorios Dapper
+- Mantener separación clara entre Commands y Queries
+
+### Guías para CQRS
+
+#### Commands (Escritura)
+- Usar Entity Framework Core y repositorios de escritura
+- Implementar validación de dominio
+- Manejar transacciones con Unit of Work
+- Publicar eventos de dominio
+
+#### Queries (Lectura)
+- Usar Dapper para consultas optimizadas
+- Crear DTOs específicos para cada consulta
+- Optimizar SQL para PostgreSQL
+- Evitar N+1 queries con proyecciones apropiadas
 
 ## ?? Licencia
 
@@ -246,6 +317,7 @@ Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para
 - Microsoft por .NET 8 y Entity Framework Core
 - PostgreSQL por la base de datos robusta
 - Npgsql por el excelente proveedor de EF Core
+- Dapper por el micro-ORM eficiente
 - MediatR por el patrón Mediator
 - Comunidad open source por las librerías utilizadas
 
@@ -280,3 +352,50 @@ func start --project AprendiendoLenguajes.Functions
 ### Estructura de Conexión PostgreSQL
 ```
 Host=localhost;Database=AprendiendoLenguajes;Username=postgres;Password=tu_password;Port=5432
+```
+
+### Ejemplos de Consultas CQRS
+
+#### Command (Escritura con EF Core)
+```csharp
+// Crear usuario
+var user = new User(email, firstName, lastName);
+await _userRepository.AddAsync(user);
+await _unitOfWork.SaveChangesAsync();
+```
+
+#### Query (Lectura con Dapper)
+```csharp
+// Obtener progreso del usuario con cursos
+var progress = await _userProgressReadRepository
+    .GetCoursesWithProgressByUserIdAsync(userId);
+```
+
+### Paquetes NuGet Principales
+
+#### Infrastructure
+- `Microsoft.EntityFrameworkCore.Design`
+- `Npgsql.EntityFrameworkCore.PostgreSQL`
+- `Dapper`
+- `Npgsql`
+
+#### Application
+- `MediatR`
+- `Microsoft.Extensions.DependencyInjection.Abstractions`
+
+#### Functions
+- `Microsoft.Azure.Functions.Worker`
+- `Microsoft.Azure.Functions.Worker.Extensions.Http`
+- `Microsoft.ApplicationInsights.WorkerService`
+
+### Convenciones de Naming
+
+#### Entity Framework (Commands)
+- Repositorios: `IUserRepository`, `UserRepository`
+- Entidades: `User`, `Course`, `UserProgress`
+- Configuraciones: `UserConfiguration`
+
+#### Dapper (Queries)
+- Repositorios: `IUserReadRepository`, `UserReadRepository`
+- DTOs: `UserProgressDto`, `CourseWithProgressDto`
+- Tablas: Usar comillas dobles para PostgreSQL `"Users"`

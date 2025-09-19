@@ -5,7 +5,7 @@ using AprendiendoLenguajes.Infrastructure.Data;
 namespace AprendiendoLenguajes.Infrastructure.Repositories;
 
 /// <summary>
-/// Implementación base del repositorio genérico
+/// Implementación base del repositorio de escritura (Commands en CQRS)
 /// </summary>
 /// <typeparam name="T">Tipo de entidad</typeparam>
 public class Repository<T> : IRepository<T> where T : class
@@ -21,12 +21,7 @@ public class Repository<T> : IRepository<T> where T : class
 
     public virtual async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _dbSet.FindAsync([id], cancellationToken);
-    }
-
-    public virtual async Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        return await _dbSet.ToListAsync(cancellationToken);
+        return await _dbSet.AsNoTracking().FirstOrDefaultAsync(e => EF.Property<Guid>(e, "Id") == id, cancellationToken);
     }
 
     public virtual async Task<T> AddAsync(T entity, CancellationToken cancellationToken = default)
@@ -49,6 +44,6 @@ public class Repository<T> : IRepository<T> where T : class
 
     public virtual async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _dbSet.FindAsync([id], cancellationToken) != null;
+        return await _dbSet.AsNoTracking().AnyAsync(e => EF.Property<Guid>(e, "Id") == id, cancellationToken);
     }
 }
