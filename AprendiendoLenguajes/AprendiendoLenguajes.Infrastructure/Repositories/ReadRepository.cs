@@ -1,8 +1,7 @@
 using System.Data;
 using Dapper;
-using Npgsql;
-using Microsoft.Extensions.Configuration;
 using AprendiendoLenguajes.Domain.Abstractions;
+using AprendiendoLenguajes.Infrastructure.Data;
 
 namespace AprendiendoLenguajes.Infrastructure.Repositories;
 
@@ -12,41 +11,37 @@ namespace AprendiendoLenguajes.Infrastructure.Repositories;
 /// <typeparam name="T">Tipo de entidad</typeparam>
 public abstract class ReadRepository<T> : IReadRepository<T> where T : class
 {
-    private readonly string _connectionString;
+    private readonly IDbConnectionFactory _connectionFactory;
     protected readonly string TableName;
 
-    protected ReadRepository(IConfiguration configuration, string tableName)
+    protected ReadRepository(IDbConnectionFactory connectionFactory, string tableName)
     {
-        _connectionString = configuration["ConnectionStrings__DefaultConnection"] 
-            ?? configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+        _connectionFactory = connectionFactory ?? throw new ArgumentNullException(nameof(connectionFactory));
         TableName = tableName;
     }
 
-    protected async Task<IDbConnection> GetConnectionAsync()
+    protected async Task<IDbConnection> GetConnectionAsync(CancellationToken cancellationToken = default)
     {
-        var connection = new NpgsqlConnection(_connectionString);
-        await connection.OpenAsync();
-        return connection;
+        return await _connectionFactory.CreateConnectionAsync(cancellationToken);
     }
 
     public virtual async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using var connection = await GetConnectionAsync();
+        using var connection = await GetConnectionAsync(cancellationToken);
         var sql = $"SELECT * FROM \"{TableName}\" WHERE \"Id\" = @Id";
         return await connection.QuerySingleOrDefaultAsync<T>(sql, new { Id = id });
     }
 
     public virtual async Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        using var connection = await GetConnectionAsync();
+        using var connection = await GetConnectionAsync(cancellationToken);
         var sql = $"SELECT * FROM \"{TableName}\"";
         return await connection.QueryAsync<T>(sql);
     }
 
     public virtual async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using var connection = await GetConnectionAsync();
+        using var connection = await GetConnectionAsync(cancellationToken);
         var sql = $"SELECT COUNT(1) FROM \"{TableName}\" WHERE \"Id\" = @Id";
         var count = await connection.QuerySingleAsync<int>(sql, new { Id = id });
         return count > 0;
@@ -54,13 +49,13 @@ public abstract class ReadRepository<T> : IReadRepository<T> where T : class
 
     public virtual async Task<IEnumerable<T>> QueryAsync(string sql, object? parameters = null, CancellationToken cancellationToken = default)
     {
-        using var connection = await GetConnectionAsync();
+        using var connection = await GetConnectionAsync(cancellationToken);
         return await connection.QueryAsync<T>(sql, parameters);
     }
 
     public virtual async Task<T?> QuerySingleOrDefaultAsync(string sql, object? parameters = null, CancellationToken cancellationToken = default)
     {
-        using var connection = await GetConnectionAsync();
+        using var connection = await GetConnectionAsync(cancellationToken);
         return await connection.QuerySingleOrDefaultAsync<T>(sql, parameters);
     }
 }

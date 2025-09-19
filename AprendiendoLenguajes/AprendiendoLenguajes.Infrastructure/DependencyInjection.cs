@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using AprendiendoLenguajes.Domain.Abstractions;
 using AprendiendoLenguajes.Infrastructure.Data;
 using AprendiendoLenguajes.Infrastructure.Repositories;
+using AprendiendoLenguajes.Infrastructure.Configuration;
 
 namespace AprendiendoLenguajes.Infrastructure;
 
@@ -13,18 +15,40 @@ public static class DependencyInjection
         this IServiceCollection services, 
         IConfiguration configuration)
     {
-        // En Azure Functions, las connection strings se configuran en Values con el formato ConnectionStrings__NombreConexion
-        var connectionString = configuration["ConnectionStrings__DefaultConnection"] 
-            ?? configuration.GetConnectionString("DefaultConnection");
+        // Configuración con Options Pattern
+        services.Configure<DatabaseOptions>(
+            configuration.GetSection(DatabaseOptions.SectionName));
 
-        if (string.IsNullOrEmpty(connectionString))
+        services.AddDbContext<ApplicationDbContext>((serviceProvider, options) =>
         {
-            throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-        }
+            var dbOptions = serviceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+            var connectionString = dbOptions.ConnectionString 
+                ?? configuration["ConnectionStrings__DefaultConnection"] 
+                ?? configuration.GetConnectionString("DefaultConnection");
 
-        // DbContext (para operaciones de escritura)
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseNpgsql(connectionString));
+            if (string.IsNullOrEmpty(connectionString))
+                throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+            options.UseNpgsql(connectionString, npgsqlOptions =>
+            {
+                npgsqlOptions.EnableRetryOnFailure(
+                    maxRetryCount: dbOptions.MaxRetryCount,
+                    maxRetryDelay: TimeSpan.FromSeconds(30),
+                    errorCodesToAdd: null);
+                npgsqlOptions.CommandTimeout(dbOptions.CommandTimeout);
+            });
+
+            if (dbOptions.EnableDetailedErrors)
+                options.EnableDetailedErrors();
+            
+            if (dbOptions.EnableSensitiveDataLogging)
+                options.EnableSensitiveDataLogging();
+        });
+
+        // Health Checks
+        //services.AddHealthChecks()
+        //    .AddNpgSql(configuration.GetConnectionString("DefaultConnection")!, 
+        //        name: "postgresql");
 
         // Unit of Work (para operaciones de escritura)
         services.AddScoped<IUnitOfWork>(provider => 
@@ -34,6 +58,9 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICourseRepository, CourseRepository>();
+
+        // Connection Factory para Dapper
+        services.AddScoped<IDbConnectionFactory, DbConnectionFactory>();
 
         // Repositorios de lectura con Dapper (CQRS Query side)
         services.AddScoped<IUserReadRepository, UserReadRepository>();

@@ -2,12 +2,13 @@ using Microsoft.Extensions.Configuration;
 using AprendiendoLenguajes.Domain.Abstractions;
 using AprendiendoLenguajes.Domain.Entities;
 using Dapper;
+using AprendiendoLenguajes.Infrastructure.Data;
 
 namespace AprendiendoLenguajes.Infrastructure.Repositories;
 
 public class UserReadRepository : ReadRepository<User>, IUserReadRepository
 {
-    public UserReadRepository(IConfiguration configuration) : base(configuration, "Users")
+    public UserReadRepository(IDbConnectionFactory connectionFactory) : base(connectionFactory, "Users")
     {
     }
 

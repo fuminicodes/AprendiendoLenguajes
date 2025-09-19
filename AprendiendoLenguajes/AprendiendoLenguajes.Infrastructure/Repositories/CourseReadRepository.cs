@@ -1,13 +1,14 @@
-using Microsoft.Extensions.Configuration;
 using AprendiendoLenguajes.Domain.Abstractions;
 using AprendiendoLenguajes.Domain.Entities;
+using AprendiendoLenguajes.Infrastructure.Data;
 using Dapper;
+using Microsoft.Extensions.Configuration;
 
 namespace AprendiendoLenguajes.Infrastructure.Repositories;
 
 public class CourseReadRepository : ReadRepository<Course>, ICourseReadRepository
 {
-    public CourseReadRepository(IConfiguration configuration) : base(configuration, "Courses")
+    public CourseReadRepository(IDbConnectionFactory configuration) : base(configuration, "Courses")
     {
     }
 

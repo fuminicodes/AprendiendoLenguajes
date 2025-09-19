@@ -29,6 +29,7 @@ AprendiendoLenguajes/
 - **Dapper**: Micro-ORM para operaciones de lectura optimizadas (Queries)
 - **Npgsql**: Proveedor PostgreSQL para .NET
 - **MediatR**: Patrón Mediator para CQRS y eventos de dominio
+- **Serilog**: Logging estructurado
 - **Clean Architecture**: Patrón arquitectural
 - **Domain-Driven Design (DDD)**: Enfoque de diseño
 - **CQRS**: Separación de comandos y consultas
@@ -43,6 +44,9 @@ AprendiendoLenguajes/
 - **Puntuación y Feedback**: Sistema de evaluación automática
 - **Eventos de Dominio**: Arquitectura basada en eventos para mayor flexibilidad
 - **CQRS con Dapper**: Consultas optimizadas para mejor rendimiento
+- **Manejo de Errores Centralizado**: Middleware personalizado para Azure Functions
+- **Logging Estructurado**: Telemetría completa con Serilog y Application Insights
+- **Configuración Robusta**: Options Pattern y Connection Factory
 
 ## ??? Modelo de Datos
 
@@ -76,6 +80,7 @@ La aplicación implementa el patrón CQRS (Command Query Responsibility Segregatio
 
 ### Queries (Lectura)
 - **Dapper**: Micro-ORM para consultas SQL optimizadas
+- **Connection Factory**: Gestión centralizada de conexiones
 - **Read Repositories**: Repositorios específicos para operaciones de lectura
 - **DTOs**: Objetos de transferencia de datos para consultas complejas
 
@@ -99,6 +104,42 @@ IReadRepository<T>         -> ReadRepository<T>
 IUserReadRepository        -> UserReadRepository
 ICourseReadRepository      -> CourseReadRepository
 IUserProgressReadRepository -> UserProgressReadRepository
+
+// Infraestructura
+IDbConnectionFactory       -> DbConnectionFactory
+DatabaseOptions            -> Configuración centralizada
+```
+
+## ??? Manejo de Errores
+
+El proyecto implementa un sistema robusto de manejo de errores:
+
+### Excepciones Personalizadas
+- **ApplicationException**: Clase base para todas las excepciones del dominio
+- **ValidationException**: Errores de validación de datos
+- **NotFoundException**: Recursos no encontrados
+- **UnauthorizedException**: Errores de autorización
+- **ConflictException**: Conflictos de estado o recursos duplicados
+
+### Middleware de Excepciones
+- **ExceptionMiddleware**: Intercepta y maneja todas las excepciones en Azure Functions
+- **Respuestas estructuradas**: JSON consistente para todos los errores
+- **Logging automático**: Registro detallado de errores para debugging
+- **Códigos HTTP apropiados**: Mapeo correcto de excepciones a códigos de estado
+
+```csharp
+// Ejemplo de respuesta de error
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Error de validación en 'Email': El email es requerido",
+    "details": {
+      "PropertyName": "Email",
+      "ValidationError": "El email es requerido"
+    },
+    "timestamp": "2024-01-15T10:30:00Z"
+  }
+}
 ```
 
 ## ?? Configuración del Entorno de Desarrollo
@@ -137,7 +178,12 @@ IUserProgressReadRepository -> UserProgressReadRepository
        "Values": {
          "AzureWebJobsStorage": "UseDevelopmentStorage=true",
          "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
-         "ConnectionStrings__DefaultConnection": "Host=localhost;Database=AprendiendoLenguajes;Username=tu_usuario;Password=tu_password"
+         "ConnectionStrings__DefaultConnection": "Host=localhost;Database=AprendiendoLenguajes;Username=tu_usuario;Password=tu_password",
+         "Database__ConnectionString": "Host=localhost;Database=AprendiendoLenguajes;Username=tu_usuario;Password=tu_password",
+         "Database__CommandTimeout": "30",
+         "Database__MaxRetryCount": "3",
+         "Database__EnableDetailedErrors": "false",
+         "Database__EnableSensitiveDataLogging": "false"
        }
      }
      ```
@@ -174,8 +220,10 @@ El proyecto incluye configuraciones específicas para cada entidad usando `IEntit
 - Relaciones con comportamientos de eliminación apropiados
 - Conversión automática de enums
 - Precisión decimal para puntuaciones
+- Políticas de retry y timeout configurables
 
 ### Optimizaciones con Dapper
+- **Connection Factory**: Gestión centralizada de conexiones
 - **Consultas SQL raw**: Optimizadas específicamente para PostgreSQL
 - **DTOs especializados**: Para consultas que combinan múltiples tablas
 - **Conexiones directas**: Sin overhead de ORM para operaciones de lectura
@@ -187,6 +235,7 @@ El proyecto incluye configuraciones específicas para cada entidad usando `IEntit
 - **API RESTful**: Endpoints para la aplicación
 - **Procesamiento de Audio**: Análisis de grabaciones de voz
 - **Autenticación**: Gestión de usuarios y sesiones
+- **Middleware personalizado**: Manejo centralizado de errores
 
 ### Azure Cognitive Services
 - **Speech-to-Text**: Conversión de voz a texto
@@ -197,10 +246,16 @@ El proyecto incluye configuraciones específicas para cada entidad usando `IEntit
 - **Base de datos principal**: Almacenamiento de datos de la aplicación
 - **Escalabilidad**: Configuración flexible según demanda
 - **Backup automático**: Respaldo y recuperación de datos
+- **Health checks**: Monitoreo automático de conectividad
 
 ### Azure Storage
 - **Blob Storage**: Almacenamiento de archivos de audio y contenido multimedia
 - **File Storage**: Contenido estático y recursos
+
+### Azure Application Insights
+- **Telemetría**: Monitoreo de performance y errores
+- **Logging estructurado**: Integración con Serilog
+- **Métricas personalizadas**: Seguimiento de KPIs del negocio
 
 ## ?? Frontend
 
@@ -216,9 +271,11 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 
 - Autenticación basada en JWT
 - Validación de entrada en todos los endpoints
+- Excepciones personalizadas para manejo seguro de errores
 - Cifrado de datos sensibles
 - Configuración segura de Azure
 - Protección de datos personales según GDPR
+- Logging seguro sin exposición de datos sensibles
 
 ## ?? Patrones de Diseño Implementados
 
@@ -229,6 +286,9 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - **Repository Pattern**: Abstracciones separadas para lectura y escritura
 - **Unit of Work**: Gestión de transacciones para comandos
 - **Mediator Pattern**: MediatR para desacoplar requests/handlers
+- **Factory Pattern**: Connection Factory para gestión de conexiones
+- **Options Pattern**: Configuración tipada y validada
+- **Middleware Pattern**: Manejo centralizado de excepciones
 
 ## ??? Roadmap
 
@@ -240,6 +300,11 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - [x] Implementación CQRS con Entity Framework y Dapper
 - [x] Repositorios de lectura optimizados
 - [x] DTOs para consultas complejas
+- [x] Connection Factory para Dapper
+- [x] Excepciones personalizadas
+- [x] Middleware de manejo de errores
+- [x] Logging estructurado con Serilog
+- [x] Configuración robusta con Options Pattern
 - [ ] API de usuarios y autenticación
 - [ ] CRUD de cursos y lecciones
 - [ ] Integración básica con Speech Services
@@ -251,6 +316,7 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - [ ] Frontend responsive con React/Angular
 - [ ] Sistema de notificaciones
 - [ ] Caché distribuido para consultas frecuentes
+- [ ] Health checks completos
 - [ ] Monitoreo de performance de consultas
 
 ### Fase 3 ??
@@ -261,15 +327,17 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - [ ] Integración con servicios externos
 - [ ] Read replicas para optimización de consultas
 - [ ] Event Store para análisis histórico
+- [ ] Caché distribuido con Redis
 
 ## ?? Testing
 
 El proyecto incluirá:
 - **Unit Tests**: Para lógica de dominio y handlers
 - **Integration Tests**: Para infraestructura, Entity Framework y Dapper
-- **API Tests**: Para endpoints de Azure Functions
+- **API Tests**: Para endpoints de Azure Functions y middleware
 - **Performance Tests**: Para consultas Dapper y commands EF Core
 - **End-to-End Tests**: Para flujos completos de usuario
+- **Exception Tests**: Para validar el manejo correcto de errores
 
 ## ?? Contribución
 
@@ -286,6 +354,8 @@ El proyecto incluirá:
 - Usar Entity Framework Core migrations para cambios de esquema
 - Optimizar consultas SQL en repositorios Dapper
 - Mantener separación clara entre Commands y Queries
+- Implementar manejo apropiado de excepciones
+- Usar logging estructurado para debugging
 
 ### Guías para CQRS
 
@@ -294,12 +364,22 @@ El proyecto incluirá:
 - Implementar validación de dominio
 - Manejar transacciones con Unit of Work
 - Publicar eventos de dominio
+- Lanzar excepciones personalizadas para errores
 
 #### Queries (Lectura)
 - Usar Dapper para consultas optimizadas
+- Utilizar Connection Factory para gestión de conexiones
 - Crear DTOs específicos para cada consulta
 - Optimizar SQL para PostgreSQL
 - Evitar N+1 queries con proyecciones apropiadas
+- Implementar manejo de errores en consultas
+
+#### Manejo de Errores
+- Usar excepciones personalizadas del dominio
+- Proporcionar mensajes de error claros y útiles
+- Incluir detalles relevantes para debugging
+- Evitar exponer información sensible en errores
+- Registrar errores con contexto suficiente
 
 ## ?? Licencia
 
@@ -319,6 +399,7 @@ Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para
 - Npgsql por el excelente proveedor de EF Core
 - Dapper por el micro-ORM eficiente
 - MediatR por el patrón Mediator
+- Serilog por el logging estructurado
 - Comunidad open source por las librerías utilizadas
 
 ---
@@ -358,17 +439,58 @@ Host=localhost;Database=AprendiendoLenguajes;Username=postgres;Password=tu_passw
 
 #### Command (Escritura con EF Core)
 ```csharp
-// Crear usuario
-var user = new User(email, firstName, lastName);
-await _userRepository.AddAsync(user);
-await _unitOfWork.SaveChangesAsync();
+// Crear usuario con manejo de errores
+try
+{
+    var user = new User(email, firstName, lastName);
+    await _userRepository.AddAsync(user);
+    await _unitOfWork.SaveChangesAsync();
+}
+catch (Exception ex) when (ex.Message.Contains("duplicate"))
+{
+    throw ConflictException.AlreadyExists("User", email);
+}
 ```
 
 #### Query (Lectura con Dapper)
 ```csharp
 // Obtener progreso del usuario con cursos
-var progress = await _userProgressReadRepository
-    .GetCoursesWithProgressByUserIdAsync(userId);
+try
+{
+    var progress = await _userProgressReadRepository
+        .GetCoursesWithProgressByUserIdAsync(userId);
+    
+    if (!progress.Any())
+        throw NotFoundException.For<UserProgress>(userId);
+        
+    return progress;
+}
+catch (Exception ex) when (!(ex is ApplicationException))
+{
+    _logger.LogError(ex, "Error querying user progress for {UserId}", userId);
+    throw;
+}
+```
+
+### Ejemplos de Manejo de Excepciones
+
+```csharp
+// Validación
+if (string.IsNullOrEmpty(request.Email))
+    throw ValidationException.For(nameof(request.Email), "El email es requerido");
+
+// Recurso no encontrado
+var user = await _userRepository.GetByIdAsync(id);
+if (user == null)
+    throw NotFoundException.For<User>(id);
+
+// Conflicto
+if (await _userRepository.GetByEmailAsync(request.Email) != null)
+    throw ConflictException.AlreadyExists("User", request.Email);
+
+// Autorización
+if (!userCanAccess)
+    throw UnauthorizedException.AccessDenied(userId, "access_course");
 ```
 
 ### Paquetes NuGet Principales
@@ -378,15 +500,21 @@ var progress = await _userProgressReadRepository
 - `Npgsql.EntityFrameworkCore.PostgreSQL`
 - `Dapper`
 - `Npgsql`
+- `Microsoft.Extensions.Options.ConfigurationExtensions`
+- `Microsoft.Extensions.Diagnostics.HealthChecks`
 
 #### Application
 - `MediatR`
 - `Microsoft.Extensions.DependencyInjection.Abstractions`
+- `Microsoft.Azure.Functions.Worker`
+- `Microsoft.Azure.Functions.Worker.Extensions.Http`
 
 #### Functions
 - `Microsoft.Azure.Functions.Worker`
 - `Microsoft.Azure.Functions.Worker.Extensions.Http`
 - `Microsoft.ApplicationInsights.WorkerService`
+- `Serilog.Extensions.Hosting`
+- `Serilog.Sinks.ApplicationInsights`
 
 ### Convenciones de Naming
 
@@ -399,3 +527,29 @@ var progress = await _userProgressReadRepository
 - Repositorios: `IUserReadRepository`, `UserReadRepository`
 - DTOs: `UserProgressDto`, `CourseWithProgressDto`
 - Tablas: Usar comillas dobles para PostgreSQL `"Users"`
+
+#### Excepciones
+- Clase base: `ApplicationException`
+- Específicas: `ValidationException`, `NotFoundException`, etc.
+- Códigos: `VALIDATION_ERROR`, `NOT_FOUND`, `CONFLICT`
+
+### Configuración de Logging
+
+```json
+{
+  "Serilog": {
+    "Using": ["Serilog.Sinks.Console", "Serilog.Sinks.ApplicationInsights"],
+    "MinimumLevel": {
+      "Default": "Information",
+      "Override": {
+        "Microsoft": "Warning",
+        "System": "Warning"
+      }
+    },
+    "WriteTo": [
+      { "Name": "Console" },
+      { "Name": "ApplicationInsights" }
+    ],
+    "Enrich": ["FromLogContext"]
+  }
+}
