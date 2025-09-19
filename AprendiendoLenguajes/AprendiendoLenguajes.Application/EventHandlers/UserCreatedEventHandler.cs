@@ -1,6 +1,5 @@
 using AprendiendoLenguajes.Domain.Events;
 using MediatR;
-using Microsoft.Extensions.Logging;
 
 namespace AprendiendoLenguajes.Application.EventHandlers;
 

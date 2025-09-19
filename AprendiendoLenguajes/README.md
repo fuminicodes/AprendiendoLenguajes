@@ -14,7 +14,7 @@ El proyecto sigue una arquitectura de Clean Architecture con Domain-Driven Desig
 AprendiendoLenguajes/
 ??? AprendiendoLenguajes.Domain/          # Entidades del dominio y lógica de negocio
 ??? AprendiendoLenguajes.Application/     # Casos de uso y servicios de aplicación
-??? AprendiendoLenguajes.Infrastructure/  # Implementaciones de infraestructura
+??? AprendiendoLenguajes.Infrastructure/  # Implementaciones de infraestructura (EF Core, PostgreSQL)
 ??? AprendiendoLenguajes.Functions/       # Azure Functions (API)
 ```
 
@@ -22,11 +22,13 @@ AprendiendoLenguajes/
 
 - **.NET 8**: Framework principal
 - **Azure Functions v4**: API serverless
-- **Azure PostgreSQL**: Base de datos
+- **PostgreSQL**: Base de datos principal
 - **Azure App Service**: Frontend
 - **Azure Cognitive Services**: Reconocimiento de voz
-- **Entity Framework Core**: ORM
+- **Entity Framework Core**: ORM con proveedor Npgsql para PostgreSQL
+- **MediatR**: Patrón Mediator para CQRS y eventos de dominio
 - **Clean Architecture**: Patrón arquitectural
+- **Domain-Driven Design (DDD)**: Enfoque de diseño
 
 ## ?? Características Principales
 
@@ -36,6 +38,7 @@ AprendiendoLenguajes/
 - **Múltiples Idiomas**: Soporte para diversos idiomas
 - **Ejercicios Interactivos**: Diferentes tipos de ejercicios (pronunciación, escucha, lectura)
 - **Puntuación y Feedback**: Sistema de evaluación automática
+- **Eventos de Dominio**: Arquitectura basada en eventos para mayor flexibilidad
 
 ## ?? Modelo de Datos
 
@@ -46,16 +49,17 @@ AprendiendoLenguajes/
 - **Course**: Cursos organizados por idioma y nivel
 - **Lesson**: Lecciones dentro de cada curso
 - **Exercise**: Ejercicios específicos con diferentes tipos
-- **VoiceRecording**: Grabaciones de voz con evaluación
+- **VoiceRecording**: Grabaciones de voz con evaluación automática
 - **UserProgress**: Seguimiento del progreso del usuario
+- **UserLanguage**: Relación entre usuarios e idiomas que están aprendiendo
 
 ### Tipos de Ejercicios
 
-- Pronunciación
-- Escucha (Listening)
-- Lectura (Reading)
-- Conversación
-- Vocabulario
+- **Pronunciation** (1): Ejercicios de pronunciación
+- **Listening** (2): Ejercicios de comprensión auditiva
+- **Reading** (3): Ejercicios de lectura
+- **Conversation** (4): Ejercicios de conversación
+- **Vocabulary** (5): Ejercicios de vocabulario
 
 ## ?? Configuración del Entorno de Desarrollo
 
@@ -63,6 +67,7 @@ AprendiendoLenguajes/
 
 - .NET 8 SDK
 - Visual Studio 2022 o VS Code
+- PostgreSQL 13+ (local o Azure Database for PostgreSQL)
 - Azure CLI
 - Cuenta de Azure
 
@@ -79,49 +84,77 @@ AprendiendoLenguajes/
    dotnet restore
    ```
 
-3. **Configurar variables de entorno**
+3. **Configurar PostgreSQL**
+   - Instalar PostgreSQL localmente o usar Azure Database for PostgreSQL
+   - Crear base de datos: `CREATE DATABASE AprendiendoLenguajes;`
+
+4. **Configurar variables de entorno**
    - Crear archivo `local.settings.json` en el proyecto Functions
-   - Configurar cadenas de conexión a PostgreSQL
+   - Configurar cadena de conexión a PostgreSQL:
+     ```json
+     {
+       "IsEncrypted": false,
+       "Values": {
+         "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+         "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+         "ConnectionStrings__DefaultConnection": "Host=localhost;Database=AprendiendoLenguajes;Username=tu_usuario;Password=tu_password"
+       }
+     }
+     ```
    - Configurar claves de Azure Cognitive Services
 
-4. **Ejecutar migraciones de base de datos**
+5. **Ejecutar migraciones de base de datos**
    ```bash
-   dotnet ef database update
+   dotnet ef database update --project AprendiendoLenguajes.Infrastructure
    ```
 
-5. **Ejecutar el proyecto**
+6. **Ejecutar el proyecto**
    ```bash
    dotnet run --project AprendiendoLenguajes.Functions
    ```
 
-## ??? Base de Datos
+## ??? Base de Datos (PostgreSQL)
 
-La aplicación utiliza Azure PostgreSQL como base de datos principal con las siguientes tablas:
+La aplicación utiliza PostgreSQL como base de datos principal con las siguientes tablas:
 
-- `Users`: Información de usuarios
-- `Languages`: Idiomas disponibles
-- `Courses`: Cursos de idiomas
-- `Lessons`: Lecciones de cursos
-- `Exercises`: Ejercicios de lecciones
-- `VoiceRecordings`: Grabaciones de voz de usuarios
-- `UserLanguages`: Relación usuarios-idiomas
-- `UserProgresses`: Progreso de usuarios
+### Tablas Principales
+- **Users**: Información de usuarios y perfiles
+- **Languages**: Idiomas disponibles en la plataforma
+- **Courses**: Cursos de idiomas organizados por dificultad
+- **Lessons**: Lecciones individuales dentro de cada curso
+- **Exercises**: Ejercicios específicos con diferentes tipos
+- **VoiceRecordings**: Grabaciones de voz con puntuaciones de precisión y pronunciación
+- **UserLanguages**: Relación many-to-many entre usuarios e idiomas
+- **UserProgresses**: Seguimiento detallado del progreso de los usuarios
+
+### Configuraciones de Entity Framework
+El proyecto incluye configuraciones específicas para cada entidad usando `IEntityTypeConfiguration<T>`:
+- Restricciones de longitud para campos de texto
+- Índices optimizados para consultas frecuentes
+- Relaciones con comportamientos de eliminación apropiados
+- Conversión automática de enums
+- Precisión decimal para puntuaciones
 
 ## ??? Servicios de Azure
 
 ### Azure Functions
 - **API RESTful**: Endpoints para la aplicación
 - **Procesamiento de Audio**: Análisis de grabaciones de voz
-- **Autenticación**: Gestión de usuarios
+- **Autenticación**: Gestión de usuarios y sesiones
 
 ### Azure Cognitive Services
 - **Speech-to-Text**: Conversión de voz a texto
-- **Pronunciation Assessment**: Evaluación de pronunciación
+- **Pronunciation Assessment**: Evaluación automática de pronunciación
 - **Language Understanding**: Procesamiento de lenguaje natural
 
+### Azure Database for PostgreSQL
+- **Base de datos principal**: Almacenamiento de datos de la aplicación
+- **Escalabilidad**: Configuración flexible según demanda
+- **Backup automático**: Respaldo y recuperación de datos
+
 ### Azure Storage
-- **Blob Storage**: Almacenamiento de archivos de audio
-- **File Storage**: Contenido estático
+- **Blob Storage**: Almacenamiento de archivos de audio y contenido multimedia
+- **File Storage**: Contenido estático y recursos
 
 ## ?? Frontend
 
@@ -130,8 +163,8 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - Gestión de usuarios y autenticación
 - Navegación por cursos y lecciones
 - Grabación y reproducción de audio
-- Visualización del progreso
-- Ejercicios interactivos
+- Visualización del progreso personalizado
+- Ejercicios interactivos con feedback inmediato
 
 ## ?? Seguridad
 
@@ -139,26 +172,49 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 - Validación de entrada en todos los endpoints
 - Cifrado de datos sensibles
 - Configuración segura de Azure
+- Protección de datos personales según GDPR
+
+## ??? Patrones de Diseño Implementados
+
+- **Clean Architecture**: Separación clara de responsabilidades
+- **Domain-Driven Design**: Modelado del dominio rico
+- **CQRS**: Separación de comandos y consultas
+- **Event Sourcing**: Eventos de dominio para auditoría
+- **Repository Pattern**: Abstracción de acceso a datos
+- **Unit of Work**: Gestión de transacciones
 
 ## ?? Roadmap
 
-### Fase 1 (MVP)
-- [x] Modelo de datos básico
+### Fase 1 (MVP) ?
+- [x] Modelo de datos completo
+- [x] Configuraciones de Entity Framework
+- [x] Arquitectura base con Clean Architecture
+- [x] Eventos de dominio
 - [ ] API de usuarios y autenticación
 - [ ] CRUD de cursos y lecciones
 - [ ] Integración básica con Speech Services
 
-### Fase 2
+### Fase 2 ??
 - [ ] Sistema de ejercicios completo
-- [ ] Evaluación de pronunciación
-- [ ] Dashboard de progreso
-- [ ] Frontend responsive
+- [ ] Evaluación automática de pronunciación
+- [ ] Dashboard de progreso personalizado
+- [ ] Frontend responsive con React/Angular
+- [ ] Sistema de notificaciones
 
-### Fase 3
-- [ ] Gamificación
-- [ ] Social features
-- [ ] Análisis avanzado de datos
-- [ ] Mobile app
+### Fase 3 ??
+- [ ] Gamificación y badges
+- [ ] Features sociales (comunidad, chat)
+- [ ] Análisis avanzado con ML
+- [ ] Mobile app (React Native/MAUI)
+- [ ] Integración con servicios externos
+
+## ?? Testing
+
+El proyecto incluirá:
+- **Unit Tests**: Para lógica de dominio
+- **Integration Tests**: Para infraestructura y base de datos
+- **API Tests**: Para endpoints de Azure Functions
+- **End-to-End Tests**: Para flujos completos de usuario
 
 ## ?? Contribución
 
@@ -168,22 +224,59 @@ El frontend será desplegado en Azure App Service y consumirá la API de Azure Fun
 4. Push a la rama (`git push origin feature/AmazingFeature`)
 5. Abrir un Pull Request
 
+### Estándares de Código
+- Seguir las convenciones de C# y .NET
+- Implementar tests unitarios para nueva funcionalidad
+- Documentar APIs con comentarios XML
+- Usar Entity Framework Core migrations para cambios de esquema
+
 ## ?? Licencia
 
 Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para más detalles.
 
 ## ?? Contacto
 
-- **Desarrollador**: [Tu Nombre]
-- **Email**: [tu-email@ejemplo.com]
+- **Desarrollador**: [fuminicodes]
 - **GitHub**: [@fuminicodes](https://github.com/fuminicodes)
+- **Repository**: [AprendiendoLenguajes](https://github.com/fuminicodes/AprendiendoLenguajes)
 
 ## ?? Agradecimientos
 
 - Azure por los servicios en la nube
-- Microsoft por .NET 8
+- Microsoft por .NET 8 y Entity Framework Core
+- PostgreSQL por la base de datos robusta
+- Npgsql por el excelente proveedor de EF Core
+- MediatR por el patrón Mediator
 - Comunidad open source por las librerías utilizadas
 
 ---
 
 ? Si este proyecto te resulta útil, ¡dale una estrella en GitHub!
+
+## ?? Notas de Desarrollo
+
+### Comandos Útiles
+
+```bash
+# Restaurar dependencias
+dotnet restore
+
+# Crear nueva migración
+dotnet ef migrations add NombreMigracion --project AprendiendoLenguajes.Infrastructure
+
+# Aplicar migraciones
+dotnet ef database update --project AprendiendoLenguajes.Infrastructure
+
+# Ejecutar tests
+dotnet test
+
+# Compilar solución
+dotnet build
+
+# Ejecutar Functions localmente
+func start --project AprendiendoLenguajes.Functions
+```
+
+### Estructura de Conexión PostgreSQL
+```
+Host=localhost;Database=AprendiendoLenguajes;Username=postgres;Password=tu_password;Port=5432
